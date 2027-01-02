@@ -1,0 +1,54 @@
+name: Treasury reservation checks
+
+on:
+  pull_request:
+    branches: [ultimate]
+
+permissions:
+  contents: read
+
+jobs:
+  reservations:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Check out Matrix OS at the reviewed LM-001 revision
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          repository: agent-matrix/matrix-os
+          ref: 02880eb2e4d20caffa37be8c1275608104854a6e
+          path: paired/matrix-os
+          persist-credentials: false
+      - name: Check out Guardian at the reviewed LM-003 revision
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          repository: agent-matrix/matrix-guardian
+          ref: 7345e317f0fe24b870d1835492fd34cfef824eb5
+          path: paired/matrix-guardian
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.12"
+      - name: Install Treasury and paired test dependencies
+        run: |
+          python -m pip install -r requirements.txt bcrypt==4.0.1 PyJWT==2.10.1 jsonschema==4.23.0 PyYAML==6.0.2
+          python -m pip check
+      - name: Check reservation code
+        run: |
+          python -m flake8 --select=E9,F63,F7,F82 src/core/reservations.py src/api/resource_budget_routes.py tests/test_lm_reservations.py
+          python -m black --check src/core/reservations.py src/api/resource_budget_routes.py tests/test_lm_reservations.py
+      - name: Test reservation, recovery, resource budgets and API
+        env:
+          PYTHONPATH: .:paired/matrix-os:paired/matrix-guardian/src
+        run: |
+          python -m pytest -q -o addopts= --junitxml=treasury.xml tests/test_lm_reservations.py tests/test_resource_budget.py tests/unit tests/integration
+          python - <<'PY'
+          import xml.etree.ElementTree as ET
+          cases = ET.parse("treasury.xml").findall(".//testcase")
+          paired = [t for t in cases if t.get("name") == "test_os_guardian_lost_ack_and_duplicate_cancel"]
+          if len(paired) != 1 or paired[0].find("skipped") is not None:
+              raise SystemExit("OS/Guardian recovery test must run and pass")
+          PY
