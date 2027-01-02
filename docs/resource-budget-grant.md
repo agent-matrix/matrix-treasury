@@ -29,3 +29,9 @@ The offline calibration reserves one synthetic unit, zero tokens, one tool call 
 - For rollback, call `pause()` for each affected tenant before removing profile routing. Retain the database. Read each known reservation with `inspect()` and reconcile pending attempts. Pausing blocks new admissions while preserving receipt lookup and settlement.
 
 Run `python -m pytest -q tests/test_lm_reservations.py`. The optional joint check uses [Matrix OS #15](https://github.com/agent-matrix/matrix-os/pull/15) and [Guardian #7](https://github.com/agent-matrix/matrix-guardian/pull/7) on the Python path. It simulates a lost driver acknowledgement. A real driver replay remains an integration gate.
+
+## Opt-in loopback gateway
+
+`src.api.pilot_gateway` builds one `Reservation` per authenticated request. The gateway is off unless `MATRIX_PILOT_TOKEN` (32 characters or more) is set. Setting it without the other variables stops the service at startup. Requests must come from loopback, carry the token as a bearer and send `X-Matrix-Profile: hello-v1`. Other requests keep their existing behavior. Callers also send `X-Matrix-Logical-Run` and `Idempotency-Key`. Tenant, workspace and the private database come from `MATRIX_PILOT_TENANT`, `MATRIX_PILOT_WORKSPACE` and `MATRIX_PILOT_DB`.
+
+Routes under `/v1/pilot/reservation`: read, `attach`, `check`, `claim`, `settle` and `cancel`. Run only the budget service with `uvicorn src.pilot_app:app --host 127.0.0.1`. It opens no treasury database.

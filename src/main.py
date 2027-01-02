@@ -10,6 +10,7 @@ import logging
 from src.api.routes import router
 from src.api.autonomous_routes import router as autonomous_router
 from src.api.mission_control_routes import router as mission_control_router
+from src.api.pilot_gateway import install as install_pilot_gateway
 from src.api.resource_budget_routes import router as resource_budget_router
 from src.db.connection import init_db, get_db
 from src.db.seed import seed_if_needed
@@ -72,6 +73,7 @@ app.include_router(mission_control_router)  # Mission Control (production endpoi
 app.include_router(router, prefix="/api/v1")  # Core treasury API
 app.include_router(autonomous_router)  # Autonomous routes (already have /api/v1 prefix)
 app.include_router(resource_budget_router)  # Matrix OS resource grant contract (/v1)
+install_pilot_gateway(app)  # Off unless MATRIX_PILOT_TOKEN is set
 
 if __name__ == "__main__":
     import uvicorn
